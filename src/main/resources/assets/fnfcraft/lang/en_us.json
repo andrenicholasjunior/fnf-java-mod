@@ -1,0 +1,12 @@
+{
+  "key.category.fnfcraft.main": "FNF Craft",
+  "key.fnfcraft.open_menu": "Open FNF menu",
+  "key.fnfcraft.lane_left": "FNF lane: left",
+  "key.fnfcraft.lane_down": "FNF lane: down",
+  "key.fnfcraft.lane_up": "FNF lane: up",
+  "key.fnfcraft.lane_right": "FNF lane: right",
+  "key.fnfcraft.alt_left": "FNF lane: left (D)",
+  "key.fnfcraft.alt_down": "FNF lane: down (F)",
+  "key.fnfcraft.alt_up": "FNF lane: up (J)",
+  "key.fnfcraft.alt_right": "FNF lane: right (K)"
+}

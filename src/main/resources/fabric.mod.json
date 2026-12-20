@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "fnfcraft",
+  "version": "${version}",
+  "name": "FNF Craft",
+  "description": "Import FNF chart JSON and WAV files, then play the notes in Minecraft. Press M to open the FNF menu.",
+  "authors": [],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.fnfcraft.FnfCraftClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.4.1",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
