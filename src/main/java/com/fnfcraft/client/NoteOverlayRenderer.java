@@ -120,9 +120,10 @@ public final class NoteOverlayRenderer {
                 continue;
             }
 
-            float headY = (float) (RECEPTOR_Y - (note.timeMs() - now) * pixelsPerMs);
-            float tailBottom = headY + NOTE_SIZE * 0.5f;
-            float tailTop = tailBottom - (float) (note.sustainMs() * pixelsPerMs);
+            // Notes scroll up, so the hold tail trails below the note head.
+            float headY = (float) (RECEPTOR_Y + (note.timeMs() - now) * pixelsPerMs);
+            float tailTop = headY + NOTE_SIZE * 0.5f;
+            float tailBottom = tailTop + (float) (note.sustainMs() * pixelsPerMs);
             if (tailBottom < -8.0f || tailTop > VIEW_HEIGHT + 8.0f) {
                 continue;
             }
@@ -147,7 +148,7 @@ public final class NoteOverlayRenderer {
                 continue;
             }
 
-            float headY = (float) (RECEPTOR_Y - (note.timeMs() - now) * pixelsPerMs);
+            float headY = (float) (RECEPTOR_Y + (note.timeMs() - now) * pixelsPerMs);
             if (headY + NOTE_SIZE < -4.0f || headY > VIEW_HEIGHT + 4.0f) {
                 continue;
             }
