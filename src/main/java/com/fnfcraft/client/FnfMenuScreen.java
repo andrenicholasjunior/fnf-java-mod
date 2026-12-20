@@ -2,7 +2,6 @@ package com.fnfcraft.client;
 
 import com.fnfcraft.FnfCraftClient;
 import com.fnfcraft.play.PlaybackException;
-import com.fnfcraft.song.FileDialogs;
 import com.fnfcraft.song.ImportException;
 import com.fnfcraft.song.SongEntry;
 import com.fnfcraft.song.SongLibrary;
@@ -17,6 +16,7 @@ import net.minecraft.network.chat.Component;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Consumer;
 
 /**
  * The FNF menu (opened with M in a world). It lists imported songs and lets the
@@ -391,19 +391,23 @@ public final class FnfMenuScreen extends Screen {
     // Actions
     // ------------------------------------------------------------------
 
+    private void openPicker(String title, boolean multiple, boolean json, boolean wav,
+                            Consumer<List<Path>> onPicked) {
+        if (minecraft == null) {
+            return;
+        }
+        minecraft.gui.setScreen(new FilePickerScreen(this, title, multiple, json, wav, onPicked));
+    }
+
     private void importNewSong() {
         if (library == null) {
             setError("The songs folder could not be opened. Check the game log.");
             return;
         }
+        openPicker("New song: select chart JSON and WAV audio", true, true, true, this::importNewSongFiles);
+    }
 
-        List<Path> files;
-        try {
-            files = FileDialogs.open("New song: select chart JSON and WAV audio", true, true, true);
-        } catch (Throwable t) {
-            setError("Could not open the file picker: " + describe(t));
-            return;
-        }
+    private void importNewSongFiles(List<Path> files) {
         if (files.isEmpty()) {
             return;
         }
@@ -444,14 +448,10 @@ public final class FnfMenuScreen extends Screen {
         if (entry == null) {
             return;
         }
+        openPicker("Select a chart JSON", false, true, false, files -> attachChartFiles(entry, files));
+    }
 
-        List<Path> files;
-        try {
-            files = FileDialogs.open("Select a chart JSON", false, true, false);
-        } catch (Throwable t) {
-            setError("Could not open the file picker: " + describe(t));
-            return;
-        }
+    private void attachChartFiles(SongEntry entry, List<Path> files) {
         if (files.isEmpty()) {
             return;
         }
@@ -475,14 +475,10 @@ public final class FnfMenuScreen extends Screen {
         if (entry == null) {
             return;
         }
+        openPicker("Select an Inst WAV", false, false, true, files -> attachInstFiles(entry, files));
+    }
 
-        List<Path> files;
-        try {
-            files = FileDialogs.open("Select an Inst WAV", false, false, true);
-        } catch (Throwable t) {
-            setError("Could not open the file picker: " + describe(t));
-            return;
-        }
+    private void attachInstFiles(SongEntry entry, List<Path> files) {
         if (files.isEmpty()) {
             return;
         }
@@ -506,14 +502,10 @@ public final class FnfMenuScreen extends Screen {
         if (entry == null) {
             return;
         }
+        openPicker("Select voice WAV files", true, false, true, files -> attachVoicesFiles(entry, files));
+    }
 
-        List<Path> files;
-        try {
-            files = FileDialogs.open("Select voice WAV files", true, false, true);
-        } catch (Throwable t) {
-            setError("Could not open the file picker: " + describe(t));
-            return;
-        }
+    private void attachVoicesFiles(SongEntry entry, List<Path> files) {
         if (files.isEmpty()) {
             return;
         }
@@ -682,16 +674,4 @@ public final class FnfMenuScreen extends Screen {
         statusError = true;
     }
 
-    private static String describe(Throwable throwable) {
-        Throwable cause = throwable;
-        while (cause != null && (cause.getMessage() == null || cause.getMessage().isBlank())
-                && cause.getCause() != null) {
-            cause = cause.getCause();
-        }
-        if (cause == null) {
-            return "Unknown error.";
-        }
-        String message = cause.getMessage();
-        return message == null || message.isBlank() ? cause.getClass().getSimpleName() : message;
-    }
 }

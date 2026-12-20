@@ -1,115 +1,80 @@
 package com.fnfcraft.song;
 
-import javax.swing.JDialog;
-import javax.swing.JFileChooser;
-import javax.swing.SwingUtilities;
-import javax.swing.filechooser.FileNameExtensionFilter;
-import java.awt.Component;
-import java.awt.GraphicsEnvironment;
-import java.awt.HeadlessException;
 import java.io.IOException;
-import java.lang.reflect.InvocationTargetException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.Locale;
+import java.util.stream.Stream;
 
-/** Opens the computer's own file picker for JSON and WAV files. */
+/**
+ * Lists folders and chart/audio files for the in-game file picker. It does not
+ * use the desktop file picker, so it also works when AWT reports a headless
+ * environment (for example on Wayland or inside a sandbox).
+ */
 public final class FileDialogs {
-    private static volatile Path lastDirectory = Path.of(System.getProperty("user.home", "."));
+    private static volatile Path lastDirectory = defaultDirectory();
+
+    /** One row in the file picker: a folder or a matching file. */
+    public record Entry(Path path, boolean directory) {
+    }
 
     private FileDialogs() {
     }
 
-    public static List<Path> open(String title, boolean multiple, boolean json, boolean wav) throws IOException {
-        if (GraphicsEnvironment.isHeadless()) {
-            throw new IOException("No desktop is available for the file picker.");
+    private static Path defaultDirectory() {
+        String home = System.getProperty("user.home", ".");
+        Path path = Path.of(home).toAbsolutePath().normalize();
+        if (Files.isDirectory(path)) {
+            return path;
         }
-
-        AtomicReference<List<Path>> chosen = new AtomicReference<>(List.of());
-        AtomicReference<IOException> failure = new AtomicReference<>();
-
-        Runnable show = () -> {
-            try {
-                JFileChooser chooser = new JFileChooser(lastDirectory.toFile()) {
-                    @Override
-                    protected JDialog createDialog(Component parent) throws HeadlessException {
-                        JDialog dialog = super.createDialog(parent);
-                        dialog.setAlwaysOnTop(true);
-                        return dialog;
-                    }
-                };
-                chooser.setDialogTitle(title);
-                chooser.setMultiSelectionEnabled(multiple);
-                chooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
-                chooser.setAcceptAllFileFilterUsed(false);
-
-                List<String> extensions = new ArrayList<>();
-                String description;
-                if (json && wav) {
-                    extensions.add("json");
-                    extensions.add("wav");
-                    description = "FNF charts and WAV audio (*.json, *.wav)";
-                } else if (json) {
-                    extensions.add("json");
-                    description = "FNF chart JSON (*.json)";
-                } else {
-                    extensions.add("wav");
-                    description = "WAV audio (*.wav)";
-                }
-                chooser.setFileFilter(new FileNameExtensionFilter(description, extensions.toArray(String[]::new)));
-
-                if (chooser.showOpenDialog(null) != JFileChooser.APPROVE_OPTION) {
-                    chosen.set(List.of());
-                    return;
-                }
-
-                List<Path> files = new ArrayList<>();
-                if (multiple) {
-                    for (java.io.File file : chooser.getSelectedFiles()) {
-                        files.add(file.toPath().toAbsolutePath().normalize());
-                    }
-                } else if (chooser.getSelectedFile() != null) {
-                    files.add(chooser.getSelectedFile().toPath().toAbsolutePath().normalize());
-                }
-
-                if (!files.isEmpty()) {
-                    Path parent = files.get(0).getParent();
-                    if (parent != null && Files.isDirectory(parent)) {
-                        lastDirectory = parent;
-                    }
-                }
-                chosen.set(List.copyOf(files));
-            } catch (RuntimeException | Error e) {
-                failure.set(new IOException(describe(e), e));
-            }
-        };
-
-        try {
-            if (SwingUtilities.isEventDispatchThread()) {
-                show.run();
-            } else {
-                SwingUtilities.invokeAndWait(show);
-            }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IOException("The file picker was interrupted.", e);
-        } catch (InvocationTargetException e) {
-            throw new IOException(describe(e.getCause()), e.getCause());
-        }
-
-        if (failure.get() != null) {
-            throw failure.get();
-        }
-        return chosen.get();
+        return Path.of(".").toAbsolutePath().normalize();
     }
 
-    private static String describe(Throwable throwable) {
-        if (throwable == null) {
-            return "The file picker failed.";
+    public static Path startDirectory() {
+        Path dir = lastDirectory;
+        if (dir != null && Files.isDirectory(dir)) {
+            return dir;
         }
-        String message = throwable.getMessage();
-        return message == null || message.isBlank() ? throwable.getClass().getSimpleName() : message;
+        return defaultDirectory();
+    }
+
+    public static void rememberDirectory(Path directory) {
+        if (directory != null && Files.isDirectory(directory)) {
+            lastDirectory = directory.toAbsolutePath().normalize();
+        }
+    }
+
+    /** Lists subfolders and matching files, folders first, sorted by name. */
+    public static List<Entry> list(Path directory, boolean json, boolean wav) throws IOException {
+        List<Entry> entries = new ArrayList<>();
+        try (Stream<Path> stream = Files.list(directory)) {
+            for (Path path : (Iterable<Path>) stream::iterator) {
+                Path fileName = path.getFileName();
+                String name = fileName == null ? "" : fileName.toString();
+                if (name.isEmpty() || name.startsWith(".")) {
+                    continue;
+                }
+                if (Files.isDirectory(path)) {
+                    entries.add(new Entry(path, true));
+                    continue;
+                }
+                if (!Files.isRegularFile(path)) {
+                    continue;
+                }
+                String lower = name.toLowerCase(Locale.ROOT);
+                boolean matches = (json && lower.endsWith(".json"))
+                        || (wav && lower.endsWith(".wav"));
+                if (matches) {
+                    entries.add(new Entry(path, false));
+                }
+            }
+        }
+        entries.sort(Comparator
+                .comparing((Entry entry) -> !entry.directory())
+                .thenComparing(entry -> entry.path().getFileName().toString().toLowerCase(Locale.ROOT)));
+        return entries;
     }
 }
