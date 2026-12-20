@@ -48,7 +48,7 @@ public final class FileDialogs {
     }
 
     /** Lists subfolders and matching files, folders first, sorted by name. */
-    public static List<Entry> list(Path directory, boolean json, boolean wav) throws IOException {
+    public static List<Entry> list(Path directory, boolean json, boolean audio) throws IOException {
         List<Entry> entries = new ArrayList<>();
         try (Stream<Path> stream = Files.list(directory)) {
             for (Path path : (Iterable<Path>) stream::iterator) {
@@ -66,7 +66,7 @@ public final class FileDialogs {
                 }
                 String lower = name.toLowerCase(Locale.ROOT);
                 boolean matches = (json && lower.endsWith(".json"))
-                        || (wav && lower.endsWith(".wav"));
+                        || (audio && (lower.endsWith(".wav") || lower.endsWith(".ogg")));
                 if (matches) {
                     entries.add(new Entry(path, false));
                 }

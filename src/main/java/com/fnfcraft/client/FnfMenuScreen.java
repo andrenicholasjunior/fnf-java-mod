@@ -75,7 +75,7 @@ public final class FnfMenuScreen extends Screen {
         super(Component.literal("FNF Menu"));
         this.library = library;
         this.status = status == null || status.isBlank()
-                ? "Select a song, or add a new chart JSON and WAV."
+                ? "Select a song, or add a new chart JSON and audio (WAV or OGG)."
                 : status;
     }
 
@@ -288,7 +288,7 @@ public final class FnfMenuScreen extends Screen {
             chartColor = COLOR_TEXT_DIM;
         }
 
-        String instLine = entry.hasInst() ? "Inst: inst.wav" : "Inst: missing - use Add Inst";
+        String instLine = entry.hasInst() ? "Inst: " + entry.instFile().getFileName() : "Inst: missing - use Add Inst";
         int instColor = entry.hasInst() ? COLOR_GOOD : COLOR_WARN;
 
         String voiceLine = entry.voiceFiles().isEmpty()
@@ -347,7 +347,7 @@ public final class FnfMenuScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mouseX = event.x();
         double mouseY = event.y();
-        if (event.button() == 0 && !songs().isEmpty() && mouseX >= listX && mouseX < listX + listWidth
+        if (event.isLeftMouse() && !songs().isEmpty() && mouseX >= listX && mouseX < listX + listWidth
                 && mouseY >= listRowsTop && mouseY < listRowsTop + visibleRows * rowHeight) {
             int row = (int) ((mouseY - listRowsTop) / rowHeight);
             int index = scroll + row;
@@ -404,7 +404,7 @@ public final class FnfMenuScreen extends Screen {
             setError("The songs folder could not be opened. Check the game log.");
             return;
         }
-        openPicker("New song: select chart JSON and WAV audio", true, true, true, this::importNewSongFiles);
+        openPicker("New song: select chart JSON and audio (WAV or OGG)", true, true, true, this::importNewSongFiles);
     }
 
     private void importNewSongFiles(List<Path> files) {
@@ -424,7 +424,7 @@ public final class FnfMenuScreen extends Screen {
                 if (entry.isPlayable()) {
                     setInfo("Added " + entry.title() + ". Press Play to start.");
                 } else {
-                    setInfo("Added " + entry.title() + ", but it has no Inst WAV. Use Add Inst... to attach one.");
+                    setInfo("Added " + entry.title() + ", but it has no Inst audio. Use Add Inst... to attach one.");
                 }
             } else {
                 selectById(added.get(added.size() - 1).id());
@@ -432,7 +432,7 @@ public final class FnfMenuScreen extends Screen {
                 if (allReady) {
                     setInfo("Added " + added.size() + " songs.");
                 } else {
-                    setInfo("Added " + added.size() + " songs. Some have no Inst WAV yet.");
+                    setInfo("Added " + added.size() + " songs. Some have no Inst audio yet.");
                 }
             }
         } catch (ImportException e) {
@@ -475,7 +475,7 @@ public final class FnfMenuScreen extends Screen {
         if (entry == null) {
             return;
         }
-        openPicker("Select an Inst WAV", false, false, true, files -> attachInstFiles(entry, files));
+        openPicker("Select an Inst audio file (WAV or OGG)", false, false, true, files -> attachInstFiles(entry, files));
     }
 
     private void attachInstFiles(SongEntry entry, List<Path> files) {
@@ -487,7 +487,7 @@ public final class FnfMenuScreen extends Screen {
             SongEntry updated = library.attachInst(entry, files.get(0));
             disarmDelete();
             selectById(updated.id());
-            setInfo("Inst WAV set for " + updated.title() + ". Press Play to start.");
+            setInfo("Inst audio set for " + updated.title() + ". Press Play to start.");
         } catch (ImportException e) {
             setError(e.getMessage());
             library.reload();
@@ -502,7 +502,7 @@ public final class FnfMenuScreen extends Screen {
         if (entry == null) {
             return;
         }
-        openPicker("Select voice WAV files", true, false, true, files -> attachVoicesFiles(entry, files));
+        openPicker("Select voice audio files (WAV or OGG)", true, false, true, files -> attachVoicesFiles(entry, files));
     }
 
     private void attachVoicesFiles(SongEntry entry, List<Path> files) {

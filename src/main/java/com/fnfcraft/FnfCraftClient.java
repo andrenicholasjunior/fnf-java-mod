@@ -204,9 +204,9 @@ public final class FnfCraftClient implements ClientModInitializer {
             if (library == null) {
                 status = "The songs folder could not be opened. Check the game log.";
             } else if (library.songs().isEmpty()) {
-                status = "Click New song... and pick a chart JSON plus a WAV file.";
+                status = "Click New song... and pick a chart JSON plus audio (WAV or OGG).";
             } else {
-                status = "Select a song, or add a new chart JSON and WAV.";
+                status = "Select a song, or add a new chart JSON and audio (WAV or OGG).";
             }
             client.setScreenAndShow(new FnfMenuScreen(library, status));
         }

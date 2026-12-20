@@ -2,22 +2,30 @@ package com.fnfcraft.play;
 
 import com.fnfcraft.chart.Chart;
 import com.fnfcraft.song.SongEntry;
+import net.minecraft.client.sounds.JOrbisAudioStream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioInputStream;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.Clip;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Plays a song with Java Sound and keeps the note state.
  *
- * <p>Inst and voice WAV files start together. The song clock is the same clock
+ * <p>Inst and voice files (WAV or OGG) start together. The song clock is the same clock
  * for the audio and the notes, so they stay in step. Opponent notes are hit
  * automatically; player notes are hit by lane presses. Hold tails are drawn,
  * but only the note head is judged.</p>
@@ -47,7 +55,7 @@ public final class PlaybackController {
 
     public PlaybackController(SongEntry entry) throws PlaybackException {
         if (!entry.isPlayable()) {
-            throw new PlaybackException("This song needs both a chart JSON and an Inst WAV.");
+            throw new PlaybackException("This song needs both a chart JSON and an Inst audio file.");
         }
 
         this.songName = entry.title();
@@ -78,7 +86,7 @@ public final class PlaybackController {
             inst = openClip(entry.instFile());
             loaded.add(inst);
         } catch (Exception e) {
-            throw new PlaybackException("Could not open Inst WAV: " + describe(e));
+            throw new PlaybackException("Could not open the Inst audio: " + describe(e));
         }
 
         for (Path voice : entry.voiceFiles()) {
@@ -272,7 +280,7 @@ public final class PlaybackController {
 
     private static Clip openClip(Path file) throws Exception {
         Clip clip = null;
-        try (AudioInputStream stream = AudioSystem.getAudioInputStream(file.toFile())) {
+        try (AudioInputStream stream = openStream(file)) {
             clip = AudioSystem.getClip();
             clip.open(stream);
             return clip;
@@ -281,6 +289,36 @@ public final class PlaybackController {
                 closeQuietly(clip);
             }
             throw e;
+        }
+    }
+
+    private static AudioInputStream openStream(Path file) throws Exception {
+        String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
+        if (name.endsWith(".ogg")) {
+            return decodeOgg(file);
+        }
+        return AudioSystem.getAudioInputStream(file.toFile());
+    }
+
+    /** Decodes an OGG Vorbis file to 16-bit little-endian PCM for Java Sound. */
+    private static AudioInputStream decodeOgg(Path file) throws IOException {
+        try (InputStream in = Files.newInputStream(file);
+             JOrbisAudioStream source = new JOrbisAudioStream(in)) {
+            AudioFormat format = source.getFormat();
+            int channels = Math.max(1, format.getChannels());
+            ByteArrayOutputStream pcm = new ByteArrayOutputStream();
+            while (source.readChunk(sample -> {
+                float clamped = Math.max(-1.0f, Math.min(1.0f, sample));
+                int value = Math.round(clamped * 32767.0f);
+                pcm.write(value & 0xFF);
+                pcm.write((value >> 8) & 0xFF);
+            })) {
+                // Each call decodes one chunk; stop when the stream ends.
+            }
+            byte[] bytes = pcm.toByteArray();
+            AudioFormat pcmFormat = new AudioFormat(format.getSampleRate(), 16, channels, true, false);
+            long frames = bytes.length / (2L * channels);
+            return new AudioInputStream(new ByteArrayInputStream(bytes), pcmFormat, frames);
         }
     }
 

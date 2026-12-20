@@ -347,7 +347,7 @@ public final class FilePickerScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mouseX = event.x();
         double mouseY = event.y();
-        if (event.button() == 0 && mouseX >= panelX && mouseX < panelX + panelW
+        if (event.isLeftMouse() && mouseX >= panelX && mouseX < panelX + panelW
                 && mouseY >= listTop && mouseY < listTop + visibleRows * rowHeight) {
             int row = (int) ((mouseY - listTop) / rowHeight);
             int index = scroll + row;
